@@ -283,7 +283,10 @@ class GoogleCloudStorageDataSource(BaseDataSource):
         else:
             self._logger.info(f"Fetching user configured buckets: {buckets}")
             for bucket in buckets:
-                yield {"items": [{"id": bucket, "name": bucket}]}
+                prefix = ""
+                if "/" in bucket:
+                    bucket, prefix = bucket.split("/", 1)
+                yield {"items": [{"id": bucket, "name": bucket, "prefix": prefix}]}
 
     async def fetch_blobs(self, buckets):
         """Fetches blobs stored in the bucket from Google Cloud Storage.
@@ -296,7 +299,7 @@ class GoogleCloudStorageDataSource(BaseDataSource):
         """
         for bucket in buckets.get("items", []):
             blob_count = 0
-            self._logger.info(f"Fetching blobs for '{bucket['id']}' bucket")
+            self._logger.info(f"Fetching blobs for '{bucket['id']}' bucket with prefix '{bucket['prefix']}':")
             try:
                 async for blob in self._google_storage_client.api_call(
                     resource="objects",
@@ -304,6 +307,7 @@ class GoogleCloudStorageDataSource(BaseDataSource):
                     full_response=True,
                     bucket=bucket["id"],
                     userProject=self._google_storage_client.user_project_id,
+                    prefix=bucket["prefix"]
                 ):
                     blob_count += 1
                     yield blob
